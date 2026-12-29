@@ -199,7 +199,7 @@ function cover(T,a){if(a<=0)return;x2.save();x2.globalAlpha=a;const g=x2.createL
  x2.letterSpacing='6px';txt(INS[SAX].n+' · HINO',W/2,y0-lh*.95,22,ACC,700);txt(SONG.voice.toUpperCase(),W/2,y0-lh*.95+34,17,'#dde1ea',600);x2.letterSpacing='0px';const yb=y0+(lines.length-1)*lh+lh*.72+56;if(SONG.credit)txt(SONG.credit,W/2,yb,28,'#dde1ea',500);if(SONG.handle)txt(SONG.handle,W/2,yb+46,24,ACC,600);x2.restore()}
 const curIdx=t=>{let i=-1;while(i+1<SONG.notes.length&&SONG.notes[i+1].t<=t)i++;return i};
 function frame(T){const t=T-INTRO-LEADIN,m=clamp((T-2.3)/(INTRO-2.3),0,1),u=m<.5?4*m*m*m:1-Math.pow(-2*m+2,3)/2,i=curIdx(t),n=SONG.notes[i];
- const press={},on={},env=0;for(const e of SONG.ev){const a=clamp((t-e.t)/.05,0,1)*clamp((e.e-t)/.06,0,1);if(a>0){const id='k'+e.b+'_'+e.m;if(KEYS[id]){press[id]=Math.max(a,press[id]||0);KEYS[id].col=e.col;on[id]=e}}}
+ const press={},on={},env=0;for(const e of SONG.ev){const a=clamp((t-e.t)/.05,0,1)*clamp(((e.ve??e.e)-t)/.06,0,1);if(a>0){const id='k'+e.b+'_'+e.m;if(KEYS[id]){press[id]=Math.max(a,press[id]||0);KEYS[id].col=e.col;on[id]=e}}}
  const gp=[0,10,3];render3d(u,T,press,gp,0);
  const css=c=>`rgb(${c.map(v=>Math.round(v*255))})`;
  const bg=x2.createRadialGradient(430,700,30,360,700,850);bg.addColorStop(0,'#4a4f61');bg.addColorStop(.45,'#232631');bg.addColorStop(1,'#0c0d12');x2.fillStyle=bg;x2.fillRect(0,0,W,H);
@@ -207,7 +207,7 @@ function frame(T){const t=T-INTRO-LEADIN,m=clamp((T-2.3)/(INTRO-2.3),0,1),u=m<.5
  x2.drawImage(gl3,0,0);
  bx.clearRect(0,0,90,160);bx.drawImage(gl3,0,0,90,160);bx.globalCompositeOperation='multiply';bx.drawImage(bloom,0,0);bx.drawImage(bloom,0,0);bx.globalCompositeOperation='source-over';x2.save();x2.globalCompositeOperation='lighter';x2.globalAlpha=.07;x2.drawImage(bloom,0,0,W,H);
  if(u>.98){x2.globalCompositeOperation='source-over';x2.globalAlpha=1;
-  if(SAX=='piano')for(const e of SONG.ev){const k=KEYS['k0_'+e.m],dt=e.t-t;if(!k||dt>3.2||e.e<t)continue;const[x,hy]=project(k.back),top=Math.max(380,hy-(e.e-t)*150),bot=Math.min(hy,hy-dt*150);if(bot-top<3)continue;const w=(isB(e.m)?.55:.82)*640/(NW+2);x2.globalAlpha=e.orn?.6:.92;x2.fillStyle=css(e.col);x2.beginPath();x2.roundRect(x-w/2,top,w,bot-top-3,6);x2.fill();x2.globalAlpha=1}
+  if(SAX=='piano')for(const e of SONG.ev){const k=KEYS['k0_'+e.m],dt=e.t-t,ve=e.ve??e.e;if(!k||dt>3.2||ve<t)continue;const[x,hy]=project(k.back),top=Math.max(380,hy-(ve-t)*150),bot=Math.min(hy,hy-dt*150);if(bot-top<3)continue;const w=(isB(e.m)?.55:.82)*640/(NW+2);x2.globalAlpha=e.orn?.6:.92;x2.fillStyle=css(e.col);x2.beginPath();x2.roundRect(x-w/2,top,w,bot-top-3,6);x2.fill();x2.globalAlpha=1}
   const L=SAX=='piano'?[['Mão esquerda',BLUE],['Mão direita',RED]]:[['Soprano',VCOL[0]],['Contralto',VCOL[1]],['Tenor',VCOL[2]],['Baixo',VCOL[3]]];
   L.forEach(([n,c],i)=>{const x=360+(i-(L.length-1)/2)*(720/(L.length+.6));x2.beginPath();x2.arc(x-x2.measureText(n).width/2-14,1175,8,0,7);x2.fillStyle=css(c);x2.fill();txt(n,x,1176,18,'#fff',700)})}
  x2.restore();
@@ -281,7 +281,12 @@ function arrange(sc, opt) {
     const secT = tk => { let s = 0;
       for (const m of a.minfo) { if (tk <= m.t0) break; s += Math.min(tk - m.t0, m.len) * 60 / (m.tempo * 96); }
       return s * scale; };
-    ev = a.events.map(e => ({ t: secT(e.t), e: secT(e.t + (e.sd || e.d)), q: e.t / 96,
+    /* e = fim do SOM (sustentação/pedal, sd); ve = fim da REPRESENTAÇÃO
+       (tempo do toque, pd). Sem separar, a volta do arpejo na mesma tecla
+       caía dentro da barra/brilho contínuo da nota sustentada e sumia da
+       tela, embora o som tocasse de novo (teste de W no Hino 1). */
+    ev = a.events.map(e => ({ t: secT(e.t), e: secT(e.t + (e.sd || e.d)),
+      ve: secT(e.t + (e.pd || e.d)), q: e.t / 96,
       d: (e.sd || e.d) / 96, m: e.midi, b: 0, col: e.hand === 'L' ? BLUE : RED,
       orn: e.role === 'orn', vel: e.vel, hand: e.hand }));
     notes = a.events.filter(e => e.role === 'mel').map(e => ({ t: secT(e.t), e: secT(e.t + e.d),
@@ -305,7 +310,7 @@ function arrange(sc, opt) {
       V[v].forEach((n, j) => {
         const sh = v === 'soprano' ? adjU.soprano[j] : v === 'contralto' ? adjU.contralto[j]
           : v === 'tenor' ? adj.tenor[j] : adj.baixo[j];
-        ev.push({ t: sec(n.tl), e: sec(n.tl + n.d), q: n.tl, d: n.d,
+        ev.push({ t: sec(n.tl), e: sec(n.tl + n.d), ve: sec(n.tl + n.d), q: n.tl, d: n.d,
           m: n.p + tr + sh, b: boardOf[v], col: VCOL[i], voice: v, shift: sh });
       });
     });
@@ -319,6 +324,24 @@ function arrange(sc, opt) {
     fifths = TeclasMusic.writtenFifths(sc.fifths, tr);
     end = sec(totalBeats);
     extra = { adjust: adj.stats, adjustUpper: adjU.stats };
+  }
+  /* Cada toque representado: se a mesma tecla é tocada de novo, a
+     representação anterior termina um instante antes do novo toque —
+     o brilho apaga e reacende e a nota caindo é outra. Onde o som não
+     volta na tecla, nada muda (não inventa volta). Toque simultâneo na
+     mesma tecla (uníssono de vozes no órgão) é uma tecla só. */
+  {
+    const activeByKey = new Map();
+    for (const e of [...ev].sort((a, b) => a.t - b.t)) {
+      const id = e.b + '_' + e.m;
+      const active = (activeByKey.get(id) || []).filter(p => (p.ve ?? p.e) > e.t);
+      for (const prev of active) {
+        if (e.t <= prev.t + .02) continue;   // uníssono simultâneo: uma tecla só
+        const gap = Math.min(.045, Math.max(.012, (e.t - prev.t) * .2));
+        prev.ve = Math.max(prev.t + .01, Math.min(prev.ve ?? prev.e, e.t - gap));
+      }
+      active.push(e); activeByKey.set(id, active);
+    }
   }
   return { notes, ev, chords, fifths, bars, barBeats, hidden: [], end,
     dur: INTRO + LEADIN + end + 1.8, handle: opt.handle || '',

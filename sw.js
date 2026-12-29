@@ -1,6 +1,6 @@
 /* Teclas 3D CCB — service worker. Ao publicar uma versão nova, mude CACHE_NAME.
    Os caches de hinos e sons baixados pelo usuário não são apagados. */
-const CACHE_NAME = 'teclas-3d-ccb-v1.0.1';
+const CACHE_NAME = 'teclas-3d-ccb-v1.0.2';
 const KEEP = [CACHE_NAME, 'teclas-3d-ccb-hinos', 'teclas-3d-ccb-sons'];
 const CORE = ['./', './index.html', './style.css', './manifest.json', './privacidade.html',
   './hinos/index.json', './samples/piano/index.json', './samples/organ/index.json', './js/xml.js', './js/mxl.js', './js/arranger.js', './js/organ-adjust.js', './js/music.js',
