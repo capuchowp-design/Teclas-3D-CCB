@@ -1,0 +1,18 @@
+Sons reais de piano (samples/piano/*.mp3)
+
+Gravações de piano do projeto tonejs-instruments, de Nicholas Brosowsky
+(https://github.com/nbrosowsky/tonejs-instruments), fonte original dos
+samples de piano: VSO2 — VSCO 2 Community Edition, Versilian Studios
+(conforme sample-source-info.txt do projeto).
+
+Licença dos samples: Creative Commons Attribution 3.0 Unported (CC-BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Crédito: tonejs-instruments / Nicholas Brosowsky — samples de piano
+VSO2 (Versilian Studios), sob CC-BY 3.0.
+
+Alterações feitas neste aplicativo: seleção de 18 notas (A1–C6, a cada
+3 semitons), conversão para mono MP3 64 kbps (arquivos originais em MP3
+mono 192 kbps, 44,1 kHz, decaimento natural completo mantido) e
+reprodução com ajuste de altura (pitch-shift) a partir da gravação mais
+próxima.

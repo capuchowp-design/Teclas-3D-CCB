@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1016">
+<meta name="description" content="Teclas 3D CCB — 480 hinos ao piano/teclado com acordes e adornos, ou ao órgão em quatro vozes em dois teclados, com partitura, letra, teclas brilhando e gravação de vídeo vertical.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icons/favicon.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Teclas 3D CCB</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<div class="stage"><canvas id="c" width="720" height="1280" aria-label="Prévia do vídeo"></canvas>
+<input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Posição do vídeo">
+<div class="row"><button class="main" id="play">Tocar</button><button id="restart">Do início</button><span id="time">0:00</span></div></div>
+<div class="side">
+<h1>Teclas 3D CCB</h1>
+<fieldset><legend>Hinos</legend>
+<div class="row"><button class="main" id="openHymns">Escolher hino</button><span id="curHymn">Carregando…</span></div>
+<div class="row"><button id="dlHymns">Baixar os 480 hinos (offline)</button><button id="dlSounds">Baixar sons (offline)</button><button id="install" hidden>Instalar aplicativo</button></div>
+<label>Ou abrir MXL ou MusicXML seu<input type="file" id="score" accept=".mxl,.musicxml,.xml"></label>
+<p id="status" role="status"></p></fieldset>
+<fieldset><legend>Instrumento e arranjo</legend>
+<label>Instrumento<select id="ins">
+<option value="piano">Piano / teclado</option>
+<option value="orgao">Órgão (quatro vozes)</option></select></label>
+<div class="two">
+<label>Mão esquerda (piano)<select id="level">
+<option value="acordes">Acordes</option>
+<option value="arp1" selected>Arpejo simples</option>
+<option value="arp2">Arpejo avançado</option></select></label>
+<label>Adornos (piano)<select id="orn">
+<option value="none">Nenhum</option>
+<option value="moderado" selected>Moderados</option>
+<option value="rico">Ricos</option></select></label></div>
+<label class="row"><input type="checkbox" id="easy" checked> Tom fácil automático (piano)</label>
+<label>Versos<select id="verse">
+<option value="one">Um verso só (com coro)</option>
+<option value="full">Hino inteiro (todos os versos)</option></select></label></fieldset>
+<fieldset><legend>Exportar</legend><div class="row">
+<button class="main" id="record">Gravar vídeo</button>
+<button id="save" hidden>Salvar vídeo</button>
+<button id="share" hidden>Compartilhar</button>
+<button id="pdfBtn">PDF da partitura</button></div>
+<p class="foot">PDF com o desenho do teclado sob cada nota, teclas apertadas em preto, para imprimir e estudar.</p></fieldset>
+<fieldset><legend>Capa e cores</legend>
+<label>Seu @<input id="handle" value="@digitahinos"></label>
+<label>Enquadramento<select id="view"><option value="keys">Perto, foco nas teclas</option><option value="full">Instrumento inteiro</option></select></label>
+<div class="row"><input type="color" id="color" value="#19c98a" aria-label="Cor de destaque">
+<button data-color="#a6f01e" style="background:#a6f01e" aria-label="Verde-limão"></button>
+<button data-color="#2f9bff" style="background:#2f9bff" aria-label="Azul"></button>
+<button data-color="#19c98a" style="background:#19c98a" aria-label="Verde"></button>
+<button data-color="#a56bff" style="background:#a56bff" aria-label="Roxo"></button>
+<button data-color="#ff4d7a" style="background:#ff4d7a" aria-label="Rosa"></button>
+<button data-color="#f2b233" style="background:#f2b233" aria-label="Dourado"></button></div></fieldset>
+<fieldset><legend>Música</legend><div class="two">
+<label>Andamento (BPM, 0 = do hino)<input type="number" id="bpm" min="0" max="240" value="0"></label>
+<label>Transpor o tom (semitons)<input type="number" id="transpose" min="-11" max="11" value="0"></label></div>
+<label class="row"><input type="checkbox" id="lite"> Modo leve (celular fraco)</label></fieldset>
+<details><summary>Áudio próprio (opcional)</summary>
+<fieldset><legend>Áudio próprio</legend><input type="file" id="audio" accept="audio/*" aria-label="Arquivo de áudio">
+<label class="row"><input type="checkbox" id="useUser"> Usar este áudio no lugar do som do instrumento</label>
+<label>A 1ª nota começa na gravação em (segundos)<input type="number" id="offset" step="0.05" value="0"></label></fieldset></details>
+<p class="foot">Teclas 3D CCB • 480 hinos • funciona offline • <a href="privacidade.html">Privacidade</a></p>
+</div></main>
+<div class="modal" id="hymns" hidden><div class="dialog">
+<div class="dialog-head"><h2>Selecionar hino</h2><button id="closeHymns" aria-label="Fechar">✕</button></div>
+<input id="hymnSearch" placeholder="Buscar por número, título ou autor" autocomplete="off">
+<div class="hymnlist" id="hymnList"></div></div></div>
+<script src="js/xml.js"></script>
+<script src="js/mxl.js"></script>
+<script src="js/arranger.js"></script>
+<script src="js/organ-adjust.js"></script>
+<script src="js/music.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
