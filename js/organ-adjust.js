@@ -1,11 +1,14 @@
-/* Teclas 3D CCB — aproximação tenor–baixo no teclado inferior do órgão.
+/* Teclas 3D CCB — aproximação das duas vozes de cada teclado do órgão.
  *
  * Especificação (W, 2026-12-29): órgão de DOIS teclados — em cima
- * soprano+contralto, embaixo tenor+baixo. No teclado de baixo as duas
- * digitações precisam ficar PRÓXIMAS: quando se distanciam muito,
- * dificulta tocar com uma mão só. A correção é por trecho: subir a
- * passagem do baixo uma oitava OU descer o tenor uma oitava, calculando
- * o que fica melhor em cada caso.
+ * soprano+contralto (mão direita), embaixo tenor+baixo (mão esquerda).
+ * Em cada teclado as duas digitações precisam ficar PRÓXIMAS: quando se
+ * distanciam muito, dificulta tocar com uma mão só. A correção é por
+ * trecho: subir a passagem da voz de baixo uma oitava OU descer a voz
+ * de cima uma oitava, calculando o que fica melhor em cada caso.
+ * No teclado de cima W pediu no máximo UMA OITAVA (12 semitons) entre
+ * soprano e contralto, preferindo mover o contralto — a melodia do
+ * soprano é a referência e só desce se não houver jeito melhor.
  *
  * Algoritmo: programação dinâmica sobre os segmentos entre fronteiras
  * de nota das duas vozes. Estado por segmento:
@@ -31,8 +34,12 @@
  *
  * Entrada: notas já expandidas no tempo (um verso com coro, repetições
  * resolvidas), cada nota {t, d, p} com t/d em semínimas e p = MIDI.
- * Saída: { tenorShifts, bassShifts } — deslocamento em semitons por
- * nota, na mesma ordem da entrada (tenor: 0 ou −12; baixo: 0 ou +12).
+ * Saída de adjustTenorBass: { tenorShifts, bassShifts } — deslocamento
+ * em semitons por nota, na mesma ordem da entrada (tenor: 0 ou −12;
+ * baixo: 0 ou +12). adjustSopranoAlto é o mesmo cálculo para o teclado
+ * de cima, com teto de 12 semitons e preferência por mover o contralto:
+ * saída { sopranoShifts, altoShifts } (soprano: 0 ou −12; contralto:
+ * 0 ou +12).
  * Não altera as notas de entrada. JavaScript puro, sem dependências;
  * funciona no navegador (global TeclasOrganAdjust) e no Node
  * (module.exports).
@@ -107,17 +114,17 @@
     return c;
   }
 
-  function adjustTenorBass(tenorNotes, bassNotes, options) {
+  function adjustPair(upperNotes, lowerNotes, options) {
     var w = WEIGHTS;
     if (options && options.weights) {
       w = {};
       for (var k in WEIGHTS) w[k] = WEIGHTS[k];
       for (var k2 in options.weights) w[k2] = options.weights[k2];
     }
-    var voices = [tenorNotes || [], bassNotes || []];
+    var voices = [upperNotes || [], lowerNotes || []];
     var result = {
-      tenorShifts: voices[0].map(function () { return 0; }),
-      bassShifts: voices[1].map(function () { return 0; })
+      upperShifts: voices[0].map(function () { return 0; }),
+      lowerShifts: voices[1].map(function () { return 0; })
     };
     if (!voices[0].length || !voices[1].length) return result;
 
@@ -169,8 +176,8 @@
       var tAct = active[0][s], bAct = active[1][s];
       segCost.push(STATES.map(function (st) {
         var c = 0.001 * ((st[0] !== 0) + (st[1] !== 0)); // desempate: original
-        if (tAct && st[0] !== 0) c += w.shiftedPerBeat * dur;
-        if (bAct && st[1] !== 0) c += w.shiftedPerBeat * dur;
+        if (tAct && st[0] !== 0) c += (w.shiftedPerBeatUpper != null ? w.shiftedPerBeatUpper : w.shiftedPerBeat) * dur;
+        if (bAct && st[1] !== 0) c += (w.shiftedPerBeatLower != null ? w.shiftedPerBeatLower : w.shiftedPerBeat) * dur;
         if (tAct && bAct) {
           var dist = (tAct.n.p + st[0]) - (bAct.n.p + st[1]);
           c += segmentCost(dist, dur, w);
@@ -193,7 +200,8 @@
             if (STATES[ps][vi2] !== STATES[st2][vi2]) {
               if (!canChange[vi2][s2]) { ok = false; break; }
               c2 += changeCost(STATES[ps][vi2], STATES[st2][vi2],
-                prevNote[vi2][s2], nextNote[vi2][s2], w);
+                prevNote[vi2][s2], nextNote[vi2][s2], w) *
+                (vi2 === 0 ? (w.changeFactorUpper || 1) : (w.changeFactorLower || 1));
             }
           }
           if (ok && c2 < ndp[st2] - 1e-9) { ndp[st2] = c2; bk[st2] = ps; }
@@ -209,7 +217,7 @@
     /* deslocamento por nota: estado do primeiro segmento da nota
        (a proibição de trocar no meio garante constância na nota toda) */
     voices.forEach(function (notes, vi) {
-      var shifts = vi === 0 ? result.tenorShifts : result.bassShifts;
+      var shifts = vi === 0 ? result.upperShifts : result.lowerShifts;
       notes.forEach(function (n, i) {
         for (var s4 = 0; s4 < nSeg; s4++) {
           if (bounds[s4] >= n.t - EPS && bounds[s4] < n.t + n.d - EPS) {
@@ -223,7 +231,31 @@
     return result;
   }
 
-  var api = { adjustTenorBass: adjustTenorBass, WEIGHTS: WEIGHTS };
+  function adjustTenorBass(tenorNotes, bassNotes, options) {
+    var r = adjustPair(tenorNotes, bassNotes, options);
+    r.tenorShifts = r.upperShifts; r.bassShifts = r.lowerShifts;
+    return r;
+  }
+
+  /* Teclado de cima (mão direita): teto de uma oitava entre soprano e
+     contralto. Penalidade dura bem mais forte que a do teclado de baixo
+     para corrigir até passagem breve acima de 12; mover o soprano custa
+     caro (melodia de referência), então o contralto sobe quase sempre. */
+  var UPPER_WEIGHTS = {
+    hardFrom: 12,
+    hardLin: 60,
+    hardQuad: 20,
+    shiftedPerBeatUpper: 2.5,
+    changeFactorUpper: 4
+  };
+  function adjustSopranoAlto(sopranoNotes, altoNotes) {
+    var r = adjustPair(sopranoNotes, altoNotes, { weights: UPPER_WEIGHTS });
+    r.sopranoShifts = r.upperShifts; r.altoShifts = r.lowerShifts;
+    return r;
+  }
+
+  var api = { adjustTenorBass: adjustTenorBass, adjustSopranoAlto: adjustSopranoAlto,
+              adjustPair: adjustPair, WEIGHTS: WEIGHTS, UPPER_WEIGHTS: UPPER_WEIGHTS };
   G.TeclasOrganAdjust = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -290,16 +290,21 @@ function arrange(sc, opt) {
     fifths = a.fifths; end = secT(a.total);
     extra = { keyName: a.keyName, transposeUsed: a.T };
   } else {
-    /* órgão de DOIS teclados: cima soprano+contralto, baixo tenor+baixo
-       com ajuste de oitava para ficarem próximos (pedido de W) */
+    /* órgão de DOIS teclados: cima soprano+contralto (mão direita, no
+       máximo uma oitava entre eles), baixo tenor+baixo próximos — ajuste
+       de oitava nos dois teclados (pedido de W) */
     const tr = opt.transpose;
+    const adjU = TeclasMusic.adjustUpper(
+      V.soprano.map(n => ({ tl: n.tl, d: n.d, p: n.p + tr })),
+      V.contralto.map(n => ({ tl: n.tl, d: n.d, p: n.p + tr })));
     const adj = TeclasMusic.adjustLower(
       V.tenor.map(n => ({ tl: n.tl, d: n.d, p: n.p + tr })),
       V.baixo.map(n => ({ tl: n.tl, d: n.d, p: n.p + tr })));
     const boardOf = { soprano: 0, contralto: 0, tenor: 1, baixo: 1 };
     ['soprano', 'contralto', 'tenor', 'baixo'].forEach((v, i) => {
       V[v].forEach((n, j) => {
-        const sh = v === 'tenor' ? adj.tenor[j] : v === 'baixo' ? adj.baixo[j] : 0;
+        const sh = v === 'soprano' ? adjU.soprano[j] : v === 'contralto' ? adjU.contralto[j]
+          : v === 'tenor' ? adj.tenor[j] : adj.baixo[j];
         ev.push({ t: sec(n.tl), e: sec(n.tl + n.d), q: n.tl, d: n.d,
           m: n.p + tr + sh, b: boardOf[v], col: VCOL[i], voice: v, shift: sh });
       });
@@ -313,7 +318,7 @@ function arrange(sc, opt) {
         TeclasMusic.writtenFifths(sc.fifths, tr)) }));
     fifths = TeclasMusic.writtenFifths(sc.fifths, tr);
     end = sec(totalBeats);
-    extra = { adjust: adj.stats };
+    extra = { adjust: adj.stats, adjustUpper: adjU.stats };
   }
   return { notes, ev, chords, fifths, bars, barBeats, hidden: [], end,
     dur: INTRO + LEADIN + end + 1.8, handle: opt.handle || '',
@@ -337,7 +342,8 @@ function build() {
     (SONG.verses > 1 && o.verse !== 'full' ? ` (de ${SONG.verses} versos)` : '');
   if (o.ins === 'piano' && SONG.keyName) msg += ` · tom ${SONG.keyName}`;
   if (o.ins === 'orgao' && SONG.adjust)
-    msg += ` · tenor e baixo a no máximo ${SONG.adjust.maxAfter} semitons no teclado de baixo`;
+    msg += ` · mão direita a no máximo ${SONG.adjustUpper.maxAfter} semitons` +
+      ` · tenor e baixo a no máximo ${SONG.adjust.maxAfter} semitons no teclado de baixo`;
   status(msg + '.');
   draw();
 }

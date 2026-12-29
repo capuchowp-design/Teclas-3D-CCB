@@ -391,6 +391,21 @@
       });
     });
 
+    /* Mão direita dentro de uma oitava (W): a linha é uma nota por vez,
+       mas a apojatura de uma frase pode nascer sobre a cauda do adorno
+       anterior a mais de 12 semitons de distância — nesse caso a tecla
+       anterior solta antes de a nova apertar. */
+    var rhEv = events.filter(function (e) { return e.hand === 'R'; })
+      .sort(function (a, b) { return a.pt - b.pt; });
+    for (var ri = 1; ri < rhEv.length; ri++) {
+      var prevE = rhEv[ri - 1], curE = rhEv[ri];
+      if (curE.pt < prevE.pt + (prevE.sd || prevE.d) && Math.abs(curE.midi - prevE.midi) > 12) {
+        var cut = Math.max(1, curE.pt - prevE.pt);
+        if (prevE.pd > cut) prevE.pd = cut;
+        if (prevE.sd > cut) prevE.sd = cut;
+      }
+    }
+
     var rank = { bass: 0, acc: 1, orn: 2, mel: 3 };
     events.sort(function (a, b) { return (a.pt - b.pt) || (rank[a.role] - rank[b.role]) || (a.midi - b.midi); });
 

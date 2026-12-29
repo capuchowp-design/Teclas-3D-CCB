@@ -45,36 +45,57 @@
     return out;
   }
 
-  /* ---------- aproximação tenor–baixo no teclado de baixo do órgão ----------
+  /* ---------- aproximação das vozes de cada teclado do órgão ----------
      Algoritmo auditado nos 480 hinos em js/organ-adjust.js (programação
-     dinâmica por trecho: baixo sobe uma oitava ou tenor desce uma,
-     o que custar menos melodicamente; nota segurada nunca muda).
-     Entrada: notas expandidas {tl,d,p}; saída: deslocamento por nota. */
-  function adjustLower(tenor, baixo) {
-    const r = G.TeclasOrganAdjust.adjustTenorBass(
-      tenor.map(n => ({ t: n.tl, d: n.d, p: n.p })),
-      baixo.map(n => ({ t: n.tl, d: n.d, p: n.p })));
-    const stats = { maxBefore: 0, maxAfter: 0, over14Before: 0, over14After: 0,
-      timeBoth: 0, tenorDown: r.tenorShifts.filter(x => x !== 0).length,
-      baixoUp: r.bassShifts.filter(x => x !== 0).length };
+     dinâmica por trecho: a voz de baixo sobe uma oitava ou a de cima
+     desce uma, o que custar menos melodicamente; nota segurada nunca
+     muda). Entrada: notas expandidas {tl,d,p}; saída: deslocamento
+     por nota + estatísticas de distância simultânea antes/depois. */
+  function adjustVoices(upper, lower, fn) {
+    const r = fn(upper.map(n => ({ t: n.tl, d: n.d, p: n.p })),
+                 lower.map(n => ({ t: n.tl, d: n.d, p: n.p })));
+    const upSh = r.upperShifts, loSh = r.lowerShifts;
+    const stats = { maxBefore: 0, maxAfter: 0, minAfter: 999,
+      over12Before: 0, over12After: 0, over14Before: 0, over14After: 0,
+      timeBoth: 0, upperDown: upSh.filter(x => x !== 0).length,
+      lowerUp: loSh.filter(x => x !== 0).length };
     const bounds = new Set();
-    for (const n of [...tenor, ...baixo]) { bounds.add(n.tl); bounds.add(n.tl + n.d); }
+    for (const n of [...upper, ...lower]) { bounds.add(n.tl); bounds.add(n.tl + n.d); }
     const ts = [...bounds].sort((a, b) => a - b);
     for (let i = 0; i < ts.length - 1; i++) {
       const mid = (ts[i] + ts[i + 1]) / 2, dur = ts[i + 1] - ts[i];
-      const ti = tenor.findIndex(n => mid >= n.tl && mid < n.tl + n.d);
-      const bi = baixo.findIndex(n => mid >= n.tl && mid < n.tl + n.d);
-      if (ti < 0 || bi < 0) continue;
-      const d0 = tenor[ti].p - baixo[bi].p;
-      const d1 = d0 + r.tenorShifts[ti] - r.bassShifts[bi];
+      const ui = upper.findIndex(n => mid >= n.tl && mid < n.tl + n.d);
+      const li = lower.findIndex(n => mid >= n.tl && mid < n.tl + n.d);
+      if (ui < 0 || li < 0) continue;
+      const d0 = upper[ui].p - lower[li].p;
+      const d1 = d0 + upSh[ui] - loSh[li];
       stats.timeBoth += dur;
       stats.maxBefore = Math.max(stats.maxBefore, d0);
       stats.maxAfter = Math.max(stats.maxAfter, d1);
+      stats.minAfter = Math.min(stats.minAfter, d1);
+      if (d0 > 12) stats.over12Before += dur;
+      if (d1 > 12) stats.over12After += dur;
       if (d0 > 14) stats.over14Before += dur;
       if (d1 > 14) stats.over14After += dur;
     }
-    return { tenor: r.tenorShifts, baixo: r.bassShifts, stats };
+    if (stats.minAfter === 999) stats.minAfter = 0;
+    return { upper: upSh, lower: loSh, stats };
+  }
+  /* teclado de baixo (mão esquerda): tenor+baixo próximos */
+  function adjustLower(tenor, baixo) {
+    const r = adjustVoices(tenor, baixo, G.TeclasOrganAdjust.adjustTenorBass);
+    r.tenor = r.upper; r.baixo = r.lower;
+    r.stats.tenorDown = r.stats.upperDown; r.stats.baixoUp = r.stats.lowerUp;
+    return r;
+  }
+  /* teclado de cima (mão direita): soprano+contralto a no máximo uma
+     oitava, preferindo mover o contralto (pedido de W) */
+  function adjustUpper(soprano, contralto) {
+    const r = adjustVoices(soprano, contralto, G.TeclasOrganAdjust.adjustSopranoAlto);
+    r.soprano = r.upper; r.contralto = r.lower;
+    r.stats.sopranoDown = r.stats.upperDown; r.stats.contraltoUp = r.stats.lowerUp;
+    return r;
   }
 
-  G.TeclasMusic = { INS, noteName, writtenFifths, chordsFrom, adjustLower };
+  G.TeclasMusic = { INS, noteName, writtenFifths, chordsFrom, adjustLower, adjustUpper };
 })(typeof window !== 'undefined' ? window : globalThis);
